@@ -33,6 +33,28 @@ EOF
 }
 
 DEVICE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+# Build a macOS kernel for a dedicated "unixnu" GPT partition instead of the
+# stock HyperOS "userdata" partition. This is the same one-line root-lookup
+# change used by 2020sandor/UniXNU-sheng-multiboot-dsh@dsh-dual-oclike.
+ROOT_LAYOUT="$DEVICE/drivers/ShengUfs/RootLayout.h"
+if [ ! -f "$ROOT_LAYOUT" ]; then
+  echo "unixnu-root build: missing $ROOT_LAYOUT" >&2
+  exit 1
+fi
+python3 - "$ROOT_LAYOUT" <<'UNIXNU_ROOT_PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text()
+old = 'static const char wanted[] = "userdata";'
+new = 'static const char wanted[] = "unixnu";'
+if old not in s:
+    raise SystemExit('unixnu-root build: expected RootLayout.h anchor not found')
+s = s.replace(old, new, 1)
+p.write_text(s)
+print('unixnu-root build: ShengUfs RootLayout now prefers unixnu')
+UNIXNU_ROOT_PY
 OS_RAW=""
 UNIXNU_ARG="${UNIXNU_ROOT:-}"
 PAGE_SIZE_RAW=""
